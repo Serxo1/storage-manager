@@ -50,10 +50,24 @@ final class AppModel {
     var runningApps: Set<String> = []
     private var scanner: DiskScanner?
 
+    /// O macOS não informa esta permissão; o jeito é tentar abrir algo que só ela libera.
+    /// São vários locais porque nenhum deles existe em todas as versões do sistema.
     var hasFullAccess: Bool {
-        let fd = open(NSHomeDirectory() + "/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY)
-        if fd >= 0 { close(fd); return true }
-        return false
+        let home = NSHomeDirectory()
+        return ["/Library/Application Support/com.apple.TCC/TCC.db", home + "/Library/Safari",
+                home + "/Library/Messages", home + "/Library/Mail"].contains { path in
+            let fd = open(path, O_RDONLY)
+            if fd >= 0 { close(fd) }
+            return fd >= 0
+        }
+    }
+
+    func relaunch() {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { app, _ in
+            if app != nil { DispatchQueue.main.async { NSApp.terminate(nil) } }
+        }
     }
 
     func openPrivacySettings() {
@@ -68,13 +82,14 @@ final class AppModel {
         progress = ScanProgress()
         notice = nil
         let scanner = DiskScanner()
+        let access = hasFullAccess
         self.scanner = scanner
         Task {
             let work = Task.detached(priority: .userInitiated) { () -> (ScanResult, [Recommendation], DiskInfo?, Overview)? in
                 guard let r = scanner.run() else { return nil }
                 let items = Classifier(root: r.root).run()
                 let disk = DiskInfo.load()
-                return (r, items, disk, SystemData.build(root: r.root, disk: disk, denied: r.deniedPaths.count))
+                return (r, items, disk, SystemData.build(root: r.root, disk: disk, denied: r.deniedPaths.count, fullAccess: access))
             }
             let ticker = Task {
                 while !Task.isCancelled { progress = scanner.snapshot(); try? await Task.sleep(for: .milliseconds(120)) }
@@ -187,7 +202,7 @@ final class AppModel {
                 forget(emptied)
             }
             disk = await Task.detached { DiskInfo.load() }.value ?? disk
-            if let root { overview = SystemData.build(root: root, disk: disk, denied: denied) }
+            if let root { overview = SystemData.build(root: root, disk: disk, denied: denied, fullAccess: hasFullAccess) }
             revision += 1
             busy = nil
             let moved = !result.done.isEmpty || (emptied != nil && result.failed.isEmpty)

@@ -118,7 +118,10 @@ struct WelcomeView: View {
             HStack {
                 Button(granted ? "Analisar disco" : "Analisar sem acesso total") { model.scan() }
                     .modifier(Prominent(on: granted))
-                if !granted { Button("Abrir Ajustes") { model.openPrivacySettings() }.buttonStyle(.borderedProminent) }
+                if !granted {
+                    Button("Já ativei, reabrir o app") { model.relaunch() }
+                    Button("Abrir Ajustes") { model.openPrivacySettings() }.buttonStyle(.borderedProminent)
+                }
             }
             .controlSize(.large)
         }

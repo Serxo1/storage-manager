@@ -20,7 +20,7 @@ public struct Overview: Sendable {
 
 public enum SystemData {
     /// A Apple não publica a fórmula de "Dados do Sistema"; esta é a composição por local.
-    public static func build(root: Node, disk: DiskInfo?, denied: Int, home: String = NSHomeDirectory()) -> Overview {
+    public static func build(root: Node, disk: DiskInfo?, denied: Int, fullAccess: Bool = false, home: String = NSHomeDirectory()) -> Overview {
         var items: [SystemItem] = []
         func add(_ id: String, _ title: String, _ size: Int64, _ detail: String, _ advice: String, _ path: String? = nil) {
             if size >= 50_000_000 { items.append(SystemItem(id: id, title: title, size: size, detail: detail, advice: advice, path: path)) }
@@ -44,7 +44,8 @@ public enum SystemData {
                 "Sistema de emergência para reinstalar o macOS.", "Mantenha.")
             add("gap", "Não identificado", max(0, gap),
                 "O APFS cobra este espaço, mas a varredura não o alcançou: pastas sem permissão (\(denied)), snapshots ou metadados." + snaps,
-                "Dê Acesso Total ao Disco e analise de novo. O que restar pertence a pastas exclusivas do sistema.")
+                fullAccess ? "O acesso total já está ativo. O que resta fica em áreas que só o macOS lê; reiniciar ou concluir uma atualização pode reduzir."
+                    : "Dê Acesso Total ao Disco e analise de novo. O que restar pertence a pastas exclusivas do sistema.")
         }
 
         let lib = home + "/Library"
